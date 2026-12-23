@@ -1,0 +1,15 @@
+name: Adatbazis ebren tartasa
+on:
+  schedule: [{ cron: '17 5 */2 * *' }]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 20 -X POST 'https://bejjuekultlxsmeaikcg.supabase.co/rest/v1/rpc/mentes_betolt' -H 'apikey: sb_publishable_epyPR8t9NaBrGT2PdmCEeA_-t4Mw_dd' -H 'Content-Type: application/json' -d '{"p_kulcs":"0000000000000000000000000000000000000000000000000000000000000000"}'
+          date -u > utolso-ping.txt
+          git config user.name ping && git config user.email ping@users.noreply.github.com
+          git add utolso-ping.txt && git commit -m 'ping' && git push

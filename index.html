@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Marci és a sárkány ajtaja</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101926'/%3E%3Cpath d='M8 29V13a8 8 0 0 1 16 0v16z' fill='%23e8914a'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;500&family=Alegreya+SC:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#101926;--panel:#182437;--line:#3a4c69;--ink:#ebe2cf;--dim:#a5b0c1;--ember:#e8914a;--aurora:#7fd1b9;--blood:#ec8274;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;align-content:center;background:radial-gradient(120% 60% at 20% -10%,rgba(127,209,185,.16),transparent 60%),var(--night);color:var(--ink);font:19px/1.5 Alegreya,Georgia,serif}
+main{width:100%;max-width:420px;margin:0 auto;padding:28px 20px}
+svg{display:block;width:120px;margin:0 0 18px}
+h1{font:700 clamp(2.2rem,10vw,3rem)/1.08 'Alegreya SC',Georgia,serif;margin:0 0 24px}
+label{display:block;margin:0 0 16px}
+input{display:block;width:100%;margin-top:4px;padding:11px 14px;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+button{width:100%;min-height:48px;padding:11px 16px;font:inherit;font-weight:500;color:#1b1208;background:var(--ember);border:0;border-radius:4px;cursor:pointer}
+button.masik{margin-top:10px;color:var(--ink);background:none;border:1px solid var(--line)}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:2px solid var(--aurora);outline-offset:2px}
+#uzenet{min-height:1.5em;margin:14px 0 0;color:var(--dim)}#uzenet.hiba{color:var(--blood)}
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 120 96" aria-hidden="true"><path d="M0 96 34 30l16 24L72 8l48 88z" fill="#22324b"/><path d="M72 8 58 37l9-5 6 8 8-7 7 5z" fill="#ebe2cf"/><path d="M48 96V74a13 13 0 0 1 26 0v22z" fill="#e8914a"/><path d="M61 61v35" stroke="#101926" stroke-width="2"/></svg>
+  <h1>Marci és a sárkány ajtaja</h1>
+  <form id="urlap">
+    <label>Neved<input id="nev" name="username" autocomplete="username" maxlength="40" required></label>
+    <label>Jelszó<input id="jelszo" name="password" type="password" autocomplete="current-password" autocapitalize="none" required></label>
+    <button id="gomb">Belépés</button>
+  </form>
+  <div id="uj" hidden>
+    <p><b id="ujnev"></b> néven még nincs mentett kaland. Új játékos vagy?</p>
+    <button id="ujigen">Igen, kezdem elölről</button>
+    <button id="ujnem" class="masik">Nem, elírtam a nevem</button>
+  </div>
+  <p id="uzenet" role="status"></p>
+</main>
+<script type="module">
+const C = {"url":"https://bejjuekultlxsmeaikcg.supabase.co","kulcs":"sb_publishable_epyPR8t9NaBrGT2PdmCEeA_-t4Mw_dd","so":"FNE+CrhdIxo2I+RGrt65Rg==","kor":600000,"meret":4429543,"v":"62ae4bb53c"};
+const $ = id => document.getElementById(id), enc = new TextEncoder(), EML = 'marci:belepve';
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const jel = s => s.normalize('NFC').trim().toLowerCase().replace(/[\s-]+/g, '-');
+const uzen = (t, hiba) => { $('uzenet').textContent = t; $('uzenet').className = hiba ? 'hiba' : ''; };
+
+let meret = 0;
+function letolt() {
+  return (async () => {
+    const r = await fetch('jatek.bin?v=' + C.v); if (!r.ok) throw new Error('letoltes');
+    const o = r.body.getReader(), db = []; let n = 0;
+    for (;;) { const { done, value } = await o.read(); if (done) break; db.push(value); n += value.length; meret = n / C.meret; }
+    return new Uint8Array(await new Blob(db).arrayBuffer());
+  })();
+}
+let csomag = letolt(); csomag.catch(() => {});
+
+async function rpc(fn, adat, zaras) {
+  const v = new AbortController(), t = setTimeout(() => v.abort(), 8000);
+  try {
+    const r = await fetch(C.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: C.kulcs, 'Content-Type': 'application/json' }, body: JSON.stringify(adat), keepalive: !!zaras && JSON.stringify(adat).length < 60000, signal: v.signal });
+    if (!r.ok) throw new Error('felho ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+/* A jelszóból két külön kulcs lesz: az egyik a játékot nyitja, a másik (a névvel együtt) a mentést. */
+async function kulcsok(nev, jelszo) {
+  const alap = await crypto.subtle.importKey('raw', enc.encode(jel(jelszo)), 'PBKDF2', false, ['deriveBits']);
+  const bit = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(C.so), iterations: C.kor }, alap, 512);
+  const hm = await crypto.subtle.importKey('raw', bit.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return { aes: hex(bit.slice(0, 32)), slot: hex(await crypto.subtle.sign('HMAC', hm, enc.encode(jel(nev)))) };
+}
+async function kinyit(aesHex) {
+  const orr = setInterval(() => uzen('Betöltöm a kalandot… ' + Math.min(99, Math.round(meret * 100)) + '%'), 200);
+  let adat; try { adat = await csomag; } catch (e) { csomag = letolt(); csomag.catch(() => {}); throw new Error('letoltes'); } finally { clearInterval(orr); }
+  const k = await crypto.subtle.importKey('raw', Uint8Array.from(aesHex.match(/../g), h => parseInt(h, 16)), 'AES-GCM', false, ['decrypt']);
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: adat.slice(0, 12) }, k, adat.slice(12))); }
+  catch (e) { throw new Error('jelszo'); }
+}
+function kerdez(nev) {
+  $('ujnev').textContent = nev; $('urlap').hidden = true; $('uj').hidden = false; uzen('');
+  return new Promise(j => { const v = x => { $('urlap').hidden = false; $('uj').hidden = true; j(x); }; $('ujigen').onclick = () => v(true); $('ujnem').onclick = () => v(false); });
+}
+async function belep(nev, k, ismert) {
+  const html = await kinyit(k.aes);
+  let felhoOk = true, r = null;
+  const alap = 'marci:' + k.slot + ':', olvas = x => { try { return JSON.parse(localStorage.getItem(alap + x)); } catch (e) { return null; } };
+  try { r = await rpc('mentes_betolt', { p_kulcs: k.slot }); } catch (e) { felhoOk = false; }
+  if (!ismert && felhoOk && !r && !olvas('mentes') && !(await kerdez(nev))) { uzen(''); $('nev').focus(); $('nev').select(); return; }
+  if (r) {
+    const y = olvas('sync') || { rev: 0, dirty: false, t: 0 }, m = olvas('meta') || { endings: {} };
+    try {
+      localStorage.setItem(alap + 'meta', JSON.stringify({ endings: Object.assign({}, m.endings, r.allapot.m && r.allapot.m.endings) }));
+      if (!(y.dirty && y.t > r.allapot.t) && (r.rev > y.rev || !olvas('mentes'))) {
+        localStorage.setItem(alap + 'mentes', JSON.stringify(r.allapot.s));
+        localStorage.setItem(alap + 'sync', JSON.stringify({ rev: r.rev, dirty: false, t: r.allapot.t }));
+      }
+    } catch (e) {}
+  }
+  /* Ha a felhőből hiányzik vagy régebbi a mentés, az eszközön lévő másolat tölti vissza. */
+  const ys = olvas('sync');
+  if (felhoOk && olvas('mentes') && ys && (!r || r.rev < ys.rev)) try { localStorage.setItem(alap + 'sync', JSON.stringify({ rev: r ? r.rev : 0, dirty: true, t: ys.t })); } catch (e) {}
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  try { localStorage.setItem(EML, JSON.stringify({ nev, k })); } catch (e) {}
+  window.__KAPU = { nev, slot: k.slot, rpc, felhoOk, kezdo: r ? r.allapot : null, kilep() { try { localStorage.removeItem(EML); } catch (e) {} location.reload(); } };
+  document.open(); document.write(html); document.close();
+}
+function hiba(e) {
+  uzen(e.message === 'jelszo' ? 'Ez a jelszó nem nyitja az ajtót. Nézd meg, nincs-e elírva.' : e.message === 'letoltes' ? 'Nem sikerült letölteni a játékot. Nézd meg a netet, és próbáld újra.' : 'Valami elakadt. Töltsd újra az oldalt, és próbáld még egyszer.', true);
+}
+async function fut(fn) { $('gomb').disabled = true; uzen('Nyílik az ajtó…'); try { await fn(); } catch (e) { hiba(e); } if ($('gomb')) $('gomb').disabled = false; }
+$('urlap').addEventListener('submit', e => { e.preventDefault(); const nev = $('nev').value.trim(), j = $('jelszo').value; if (nev) fut(async () => belep(nev, await kulcsok(nev, j))); });
+
+const h = new URLSearchParams(location.hash.slice(1));
+if (h.get('nev') && h.get('jelszo')) {
+  history.replaceState(null, '', location.pathname);
+  const nev = h.get('nev').trim(); $('nev').value = nev; $('jelszo').value = h.get('jelszo');
+  fut(async () => belep(nev, await kulcsok(nev, h.get('jelszo')), true));
+} else {
+  let b = null; try { b = JSON.parse(localStorage.getItem(EML)); } catch (e) {}
+  if (b && b.k) { $('nev').value = b.nev; fut(() => belep(b.nev, b.k, true)); }
+}
+</script>
+</body>
+</html>
